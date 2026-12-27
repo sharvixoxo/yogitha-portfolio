@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yogitha Portfolio — Private Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="defaultData.js"></script>
+  <script src="supabaseConfig.js"></script>
+</head>
+<body class="retro-sky min-h-screen text-slate-100 p-4 sm:p-8">
+  <div class="max-w-4xl mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div>
+        <h1 class="font-pixel text-base sm:text-lg text-white">ADMIN PANEL</h1>
+        <p class="font-silk text-xs text-cyan-300 mt-1">Yogitha's Portfolio · Supabase Sync</p>
+      </div>
+      <a
+        href="index.html"
+        class="font-silk text-xs px-3 py-2 rounded-lg bg-slate-900 border border-slate-600 text-slate-200 hover:border-cyan-400"
+      >
+        ← Back to Portfolio
+      </a>
+    </div>
+
+    <div id="setup-warning" class="hidden krillion-card rounded-xl p-5 mb-6 border border-amber-400/60 text-sm text-amber-100">
+      <p class="font-silk text-xs text-amber-300 mb-2">⚠ SUPABASE NOT CONFIGURED YET</p>
+      <p>
+        Open <code>supabaseConfig.js</code> and paste your Supabase <strong>Project URL</strong> and
+        <strong>anon key</strong>, then run <code>supabase-schema.sql</code> in your Supabase SQL Editor.
+        Create your admin user under <strong>Authentication → Users</strong>.
+      </p>
+    </div>
+
+    <!-- Login Card -->
+    <div id="login-card" class="krillion-card rounded-2xl p-6 sm:p-8 max-w-md mx-auto">
+      <h2 class="font-silk text-sm text-pink-300 mb-4">SIGN IN (ADMIN ONLY)</h2>
+      <form id="login-form" class="space-y-4">
+        <label class="block">
+          <span class="text-xs text-slate-300">Admin Email</span>
+          <input id="email" type="email" required placeholder="yogitha@example.com" class="w-full mt-1 px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-300">Password</span>
+          <input id="password" type="password" required placeholder="••••••••" class="w-full mt-1 px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white" />
+        </label>
+        <button type="submit" class="arcade-btn w-full font-pixel text-xs py-3 rounded bg-gradient-to-b from-pink-400 to-pink-600 text-white">
+          SIGN IN
+        </button>
+      </form>
+      <p id="login-status" class="text-xs text-rose-300 mt-3"></p>
+    </div>
+
+    <!-- Dashboard Card -->
+    <div id="dashboard" class="hidden space-y-6">
+      <div class="krillion-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="font-silk text-xs text-emerald-300">● AUTHENTICATED</p>
+          <p id="user-email" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-load" class="text-xs px-3 py-2 rounded-lg bg-indigo-500/25 border border-indigo-400/50 text-indigo-100 hover:bg-indigo-500/40">
+            Load Live Data
+          </button>
+          <button id="btn-save" class="text-xs px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400">
+            Publish to Supabase
+          </button>
+          <button id="btn-signout" class="text-xs px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 hover:border-rose-400">
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <div class="krillion-card rounded-2xl p-5 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="json-editor" class="font-silk text-xs text-cyan-300">PORTFOLIO JSON EDITOR</label>
+          <span id="dash-status" class="text-xs text-slate-300"></span>
+        </div>
+        <textarea
+          id="json-editor"
+          rows="20"
+          class="w-full p-4 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-emerald-100 focus:outline-none focus:border-cyan-400"
+        ></textarea>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const cfg = window.SUPABASE_CONFIG;
+    const configured = window.isSupabaseConfigured();
+    const setupWarning = document.getElementById("setup-warning");
+    const loginCard = document.getElementById("login-card");
+    const dashboard = document.getElementById("dashboard");
+    const loginStatus = document.getElementById("login-status");
+    const dashStatus = document.getElementById("dash-status");
+    const jsonEditor = document.getElementById("json-editor");
+    const userEmail = document.getElementById("user-email");
+
+    if (!configured) {
+      setupWarning.classList.remove("hidden");
+    }
+
+    const client = configured
+      ? window.supabase.createClient(cfg.url, cfg.anonKey)
+      : null;
+
+    async function loadPortfolio() {
+      if (!client) {
+        jsonEditor.value = JSON.stringify(window.DEFAULT_PORTFOLIO_DATA, null, 2);
+        return;
+      }
+      dashStatus.textContent = "Loading...";
+      const { data, error } = await client
+        .from(cfg.table)
+        .select("data")
+        .eq("id", cfg.rowId)
+        .maybeSingle();
+
+      if (error) {
+        dashStatus.textContent = "Load error: " + error.message;
+        return;
+      }
+      jsonEditor.value = JSON.stringify(data ? data.data : window.DEFAULT_PORTFOLIO_DATA, null, 2);
+      dashStatus.textContent = data ? "Loaded live data from Supabase." : "Loaded defaults (not yet published).";
+    }
+
+    async function showDashboard(user) {
+      loginCard.classList.add("hidden");
+      dashboard.classList.remove("hidden");
+      userEmail.textContent = user.email || "";
+      await loadPortfolio();
+    }
+
+    if (client) {
+      client.auth.getSession().then(({ data }) => {
+        if (data?.session?.user) showDashboard(data.session.user);
+      });
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!client) {
+        loginStatus.textContent = "Configure supabaseConfig.js first.";
+        return;
+      }
+      loginStatus.textContent = "Signing in...";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) {
+        loginStatus.textContent = error.message;
+        return;
+      }
+      loginStatus.textContent = "";
+      showDashboard(data.user);
+    });
+
+    document.getElementById("btn-load").addEventListener("click", loadPortfolio);
+
+    document.getElementById("btn-save").addEventListener("click", async () => {
+      if (!client) return;
+      let parsed;
+      try {
+        parsed = JSON.parse(jsonEditor.value);
+      } catch (err) {
+        dashStatus.textContent = "Invalid JSON: " + err.message;
+        return;
+      }
+      dashStatus.textContent = "Publishing...";
+      const { error } = await client
+        .from(cfg.table)
+        .upsert({ id: cfg.rowId, data: parsed, updated_at: new Date().toISOString() });
+      if (error) {
+        dashStatus.textContent = "Save failed: " + error.message;
+        return;
+      }
+      localStorage.setItem("yogitha_portfolio_16bit_v1", JSON.stringify(parsed));
+      dashStatus.textContent = "Published live to Supabase!";
+    });
+
+    document.getElementById("btn-signout").addEventListener("click", async () => {
+      if (client) await client.auth.signOut();
+      dashboard.classList.add("hidden");
+      loginCard.classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
