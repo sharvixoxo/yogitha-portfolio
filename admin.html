@@ -90,6 +90,22 @@
           class="w-full p-4 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-emerald-100 focus:outline-none focus:border-cyan-400"
         ></textarea>
       </div>
+
+      <!-- Messages Inbox -->
+      <div class="krillion-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-silk text-xs text-pink-300">MESSAGES INBOX</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Submissions from your portfolio contact form</p>
+          </div>
+          <button id="btn-refresh-msgs" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 hover:border-pink-400">
+            Refresh Inbox
+          </button>
+        </div>
+        <div id="messages-list" class="space-y-3 text-sm text-slate-300">
+          <p class="text-xs text-slate-500">Sign in to view messages.</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -132,12 +148,58 @@
       dashStatus.textContent = data ? "Loaded live data from Supabase." : "Loaded defaults (not yet published).";
     }
 
+    async function loadMessages() {
+      const list = document.getElementById("messages-list");
+      if (!client) return;
+      list.innerHTML = '<p class="text-xs text-slate-400">Loading messages...</p>';
+      const { data, error } = await client
+        .from("contact_messages")
+        .select("id, name, email, message, created_at")
+        .order("created_at", { ascending: false });
+      if (error) {
+        list.innerHTML = `<p class="text-xs text-rose-300">Error: ${error.message}</p>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400">No messages yet.</p>';
+        return;
+      }
+      list.innerHTML = "";
+      data.forEach((m) => {
+        const card = document.createElement("div");
+        card.className = "rounded-xl p-4 bg-slate-950/80 border border-slate-700/80 space-y-1.5";
+        const date = new Date(m.created_at).toLocaleString();
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-white text-sm"></span>
+            <span class="text-[11px] text-slate-400">${date}</span>
+          </div>
+          <p class="text-xs text-cyan-300"></p>
+          <p class="text-xs sm:text-sm text-slate-200 whitespace-pre-wrap pt-1"></p>
+          <div class="pt-2">
+            <button data-id="${m.id}" class="btn-del-msg text-[11px] px-2.5 py-1 rounded bg-rose-500/20 border border-rose-400/50 text-rose-200 hover:bg-rose-500/35">Delete</button>
+          </div>
+        `;
+        card.querySelector("span.font-semibold").textContent = m.name;
+        card.querySelector("p.text-cyan-300").textContent = m.email;
+        card.querySelector("p.whitespace-pre-wrap").textContent = m.message;
+        card.querySelector(".btn-del-msg").addEventListener("click", async () => {
+          const { error: delErr } = await client.from("contact_messages").delete().eq("id", m.id);
+          if (!delErr) loadMessages();
+        });
+        list.appendChild(card);
+      });
+    }
+
     async function showDashboard(user) {
       loginCard.classList.add("hidden");
       dashboard.classList.remove("hidden");
       userEmail.textContent = user.email || "";
       await loadPortfolio();
+      await loadMessages();
     }
+
+    document.getElementById("btn-refresh-msgs").addEventListener("click", loadMessages);
 
     if (client) {
       client.auth.getSession().then(({ data }) => {

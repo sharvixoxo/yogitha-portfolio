@@ -882,6 +882,9 @@ function App() {
 function SectionContent({ sectionId, data, setData, editMode, resumeUrl, onFileUpload, showToast }) {
   const [newSkill, setNewSkill] = useState({ label: "", category: "AI/ML" });
   const [contactSent, setContactSent] = useState(false);
+  const [contactForm, setContactForm] = useState({ name: "", email: "", message: "" });
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactError, setContactError] = useState("");
 
   if (sectionId === "about") {
     return (
@@ -1369,18 +1372,63 @@ function SectionContent({ sectionId, data, setData, editMode, resumeUrl, onFileU
       ) : (
         <form
           className="space-y-3 pt-2 border-t border-slate-800"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            setContactSent(true);
+            setContactError("");
+            setContactBusy(true);
+            try {
+              if (window.isSupabaseConfigured && window.isSupabaseConfigured() && window.supabase) {
+                const cfg = window.SUPABASE_CONFIG;
+                const client = window.supabase.createClient(cfg.url, cfg.anonKey);
+                const { error } = await client.from("contact_messages").insert({
+                  name: contactForm.name.trim(),
+                  email: contactForm.email.trim(),
+                  message: contactForm.message.trim()
+                });
+                if (error) throw error;
+              }
+              window.RetroSFX?.block();
+              setContactSent(true);
+              setContactForm({ name: "", email: "", message: "" });
+            } catch (err) {
+              setContactError(err?.message || "Could not send message. Please try again.");
+            } finally {
+              setContactBusy(false);
+            }
           }}
         >
           <div className="grid sm:grid-cols-2 gap-3">
-            <input required placeholder="Your Name" className="px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
-            <input required type="email" placeholder="Your Email" className="px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
+            <input
+              required
+              placeholder="Your Name"
+              value={contactForm.name}
+              onChange={(e) => setContactForm((f) => ({ ...f, name: e.target.value }))}
+              className="px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+            />
+            <input
+              required
+              type="email"
+              placeholder="Your Email"
+              value={contactForm.email}
+              onChange={(e) => setContactForm((f) => ({ ...f, email: e.target.value }))}
+              className="px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+            />
           </div>
-          <textarea required rows={3} placeholder="Say hello..." className="w-full px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
-          <button type="submit" className="arcade-btn font-pixel text-xs px-6 py-3 rounded bg-gradient-to-b from-pink-400 to-pink-600 text-white">
-            SEND MESSAGE
+          <textarea
+            required
+            rows={3}
+            placeholder="Say hello..."
+            value={contactForm.message}
+            onChange={(e) => setContactForm((f) => ({ ...f, message: e.target.value }))}
+            className="w-full px-3 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"
+          />
+          {contactError && <p className="text-xs text-rose-300">{contactError}</p>}
+          <button
+            type="submit"
+            disabled={contactBusy}
+            className="arcade-btn font-pixel text-xs px-6 py-3 rounded bg-gradient-to-b from-pink-400 to-pink-600 text-white disabled:opacity-60"
+          >
+            {contactBusy ? "SENDING..." : "SEND MESSAGE"}
           </button>
         </form>
       )}
