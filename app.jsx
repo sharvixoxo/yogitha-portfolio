@@ -244,7 +244,20 @@ function TopBar({ screen, visited, activeBlock, onJumpBlock, editMode, setEditMo
 
       <div className="flex items-center gap-2">
         <button
-          onClick={() => setQuickView((v) => !v)}
+          onClick={() => {
+            window.RetroSFX?.toggleMute();
+            setQuickView((v) => v);
+          }}
+          className="font-silk text-[10px] sm:text-xs px-2.5 py-1.5 rounded border bg-slate-900/80 text-slate-200 border-slate-600 hover:border-cyan-400 transition-all"
+          title="Toggle Retro Sound Effects"
+        >
+          {window.RetroSFX?.isMuted() ? "🔇" : "🔊"}
+        </button>
+        <button
+          onClick={() => {
+            window.RetroSFX?.click();
+            setQuickView((v) => !v);
+          }}
           className={`font-silk text-[10px] sm:text-xs px-3 py-1.5 rounded border transition-all ${
             quickView
               ? "bg-cyan-400 text-slate-950 border-cyan-200"
@@ -374,6 +387,7 @@ function App() {
   }, []);
 
   const openBlock = useCallback((id) => {
+    window.RetroSFX?.block();
     setBumpedBlock(id);
     setTimeout(() => setBumpedBlock(null), 380);
     setVisited((prev) => {
@@ -469,6 +483,7 @@ function App() {
   };
 
   const triggerJump = () => {
+    window.RetroSFX?.jump();
     setPlayer((p) => (p.vy === 0 ? { ...p, vy: 14.5 } : p));
   };
 
@@ -604,7 +619,10 @@ function App() {
             )}
 
             <button
-              onClick={() => setScreen("select")}
+              onClick={() => {
+                window.RetroSFX?.start();
+                setScreen("select");
+              }}
               className="arcade-btn font-pixel text-sm sm:text-base px-8 py-4 rounded-md bg-gradient-to-b from-pink-400 to-pink-600 text-white"
             >
               START GAME
@@ -622,7 +640,12 @@ function App() {
             </p>
 
             <div
-              onClick={() => !editMode && setScreen("level")}
+              onClick={() => {
+                if (!editMode) {
+                  window.RetroSFX?.select();
+                  setScreen("level");
+                }
+              }}
               className="krillion-card group rounded-2xl p-8 w-full max-w-xs cursor-pointer border-2 border-indigo-400/50 hover:border-pink-400 transition-all hover:-translate-y-2 hover:shadow-[0_0_45px_rgba(255,92,168,0.35)]"
             >
               <div className="flex justify-center mb-5 py-4 rounded-xl bg-gradient-to-b from-indigo-950/80 to-slate-950/80 border border-indigo-500/30">
