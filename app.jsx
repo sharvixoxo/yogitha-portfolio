@@ -203,6 +203,7 @@ function RetroBackdrop() {
 
 /* Top HUD bar */
 function TopBar({ screen, visited, activeBlock, onJumpBlock, editMode, setEditMode, quickView, setQuickView, onGoHome }) {
+  const [muted, setMuted] = useState(() => (window.RetroSFX ? window.RetroSFX.isMuted() : false));
   return (
     <header className="fixed top-0 left-0 right-0 z-40 px-3 sm:px-6 py-3 flex items-center justify-between gap-2 bg-[#070814]/80 backdrop-blur-md border-b border-indigo-400/20">
       <div className="flex items-center gap-3 min-w-0">
@@ -245,13 +246,12 @@ function TopBar({ screen, visited, activeBlock, onJumpBlock, editMode, setEditMo
       <div className="flex items-center gap-2">
         <button
           onClick={() => {
-            window.RetroSFX?.toggleMute();
-            setQuickView((v) => v);
+            if (window.RetroSFX) setMuted(window.RetroSFX.toggleMute());
           }}
           className="font-silk text-[10px] sm:text-xs px-2.5 py-1.5 rounded border bg-slate-900/80 text-slate-200 border-slate-600 hover:border-cyan-400 transition-all"
           title="Toggle Retro Sound Effects"
         >
-          {window.RetroSFX?.isMuted() ? "🔇" : "🔊"}
+          {muted ? "🔇" : "🔊"}
         </button>
         <button
           onClick={() => {
